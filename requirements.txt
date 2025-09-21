@@ -1,0 +1,30 @@
+# Core Application & API
+fastapi
+uvicorn[standard]
+
+# Temporal Workflow Orchestration
+temporalio
+
+# Database Clients
+chromadb-client
+neo4j
+
+# LLM & AI Libraries
+langchain
+langchain-community
+torch
+transformers
+sentence-transformers
+huggingface_hub
+
+# Utilities
+pydantic
+python-dotenv
+onnxruntime
+
+# Document processing
+pymupdf
+
+sentence-transformers
+
+chromadb-client

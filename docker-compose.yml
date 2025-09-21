@@ -1,0 +1,125 @@
+# AURA COLLECTIVE V3.3.1 - Production-Grade Docker Compose (Definitive Version)
+services:
+  # --- CORE INFRASTRUCTURE ---
+  postgres:
+    image: postgres:14-alpine
+    container_name: aura_postgres
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - aura-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  neo4j:
+    image: neo4j:5
+    container_name: aura_neo4j
+    environment:
+      - NEO4J_AUTH=neo4j/${NEO4J_PASSWORD}
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    volumes:
+      - neo4j_data:/data
+    networks:
+      - aura-net
+  chroma:
+    image: chromadb/chroma
+    container_name: aura_chroma
+    ports:
+      - "8000:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+    networks:
+      - aura-net
+
+  # --- TEMPORAL ORCHESTRATOR (Simplified & Reliable) ---
+  temporal:
+    image: temporalio/auto-setup:1.21.0
+    container_name: aura_temporal
+    ports:
+      - "7233:7233"
+    environment:
+      - DB=postgresql
+      - DB_PORT=5432
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PWD=${POSTGRES_PASSWORD}
+      - POSTGRES_SEEDS=postgres
+    networks:
+      - aura-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+  temporal-ui:
+    image: temporalio/ui:2.14.0
+    container_name: aura_temporal_ui
+    ports:
+      - "8080:8080"
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+    networks:
+      - aura-net
+    depends_on:
+      - temporal
+
+  # --- OBSERVABILITY STACK ---
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: aura_prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    networks:
+      - aura-net
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+  grafana:
+    image: grafana/grafana-oss:latest
+    container_name: aura_grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+    networks:
+      - aura-net
+
+  # --- MAIN APPLICATION ---
+  app:
+    container_name: aura_app
+    build: .
+    environment:
+      - HF_TOKEN=${HF_TOKEN}
+    ports:
+      - "8008:8008"
+    volumes:
+      - .:/app
+    networks:
+      - aura-net
+    depends_on:
+      - temporal
+      - neo4j
+      - chroma
+    deploy:
+      resources:
+        limits:
+          memory: 16G
+
+# --- VOLUMES & NETWORKS ---
+volumes:
+  postgres_data:
+  neo4j_data:
+  chroma_data:
+  grafana_data:
+
+networks:
+  aura-net:
+    driver: bridge
